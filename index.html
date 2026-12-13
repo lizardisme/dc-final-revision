@@ -1754,14 +1754,14 @@ html[data-theme] .bslide .bfig-frame{background:var(--e90)}
 .theme-btn{border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#ffffff;border-radius:9px;width:36px;height:34px;cursor:pointer;display:grid;place-items:center}
 @media(max-width:760px){.topbar-in{flex-wrap:wrap;gap:8px;padding:8px 10px}.lang-label{display:none}.brand{flex:1 1 60%}.sidebar{top:105px}}
 
-.pray{max-width:1440px;margin:0 auto;padding:12px 22px 0;font-family:var(--font-ar)}
-.pray-box{background:var(--card,#fff);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:12px 16px;display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center}
-.pray-now{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;direction:ltr}
-.pray-msg{flex:1 1 230px;font-size:13.5px;line-height:1.8}
-.pray-msg b{font-variant-numeric:tabular-nums;unicode-bidi:isolate;direction:ltr;display:inline-block}
-.pray-list{display:flex;gap:6px;flex-wrap:wrap}
-.pray-list span{border:1px solid var(--line);border-radius:10px;padding:3px 10px;font-size:12px;text-align:center;line-height:1.5}
-.pray-list span.on{border-color:var(--gold);background:var(--gold-soft);font-weight:700}
+.pray{display:flex;justify-content:center;padding:8px 12px 0}
+.pray-pill{display:inline-flex;align-items:center;gap:9px;direction:rtl;font-family:var(--font-ar);font-size:12px;line-height:1;padding:7px 13px;border-radius:999px;background:rgba(220,183,96,.12);border:1px solid rgba(220,183,96,.38);color:#f4e5c2;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pp-now{font-weight:700;unicode-bidi:isolate}
+.pp-next{border-inline-start:1px solid rgba(244,229,194,.3);padding-inline-start:9px}
+.pp-next strong{color:#f1d58a;font-weight:700}
+.pp-next b{font-weight:700;unicode-bidi:isolate}
+.topbar-in .pray-pill{margin-inline:6px 4px}
+.pray.in-top{display:none}
 html[data-theme="night"] .brand-mark path,html[data-theme="night"] .brand-mark circle{stroke:#e0708c}
 
 :root{--surf:#eceee8}
@@ -1824,9 +1824,7 @@ html[data-theme]{--surf:#fff}
     </div>
   </header>
 
-  <section class="pray" dir="rtl" aria-label="مواقيت الصلاة"><div class="pray-box">
-<div><div class="pray-now" id="prNow">--:--</div><small>توقيت مكة المكرمة</small></div>
-<div class="pray-msg" id="prMsg"></div><div class="pray-list" id="prList"></div></div></section>
+  <section class="pray" id="prHome" dir="rtl" aria-label="مواقيت الصلاة"><div class="pray-pill" id="prPill"><span class="pp-now" id="prNow">--:--</span><span class="pp-next" id="prMsg"></span></div></section>
 <div class="layout">
     <aside class="sidebar" id="sidebar">
       <div class="side-search">
@@ -7728,7 +7726,7 @@ var QR = (function () {
 </script>
 <script id="prayer">
 (function(){
-var R=Math.PI/180,LAT=21.4225,LNG=39.8262,TZ=3;
+var R=Math.PI/180,LAT=21.2703,LNG=40.4158,TZ=3;
 function times(dayMs){ /* hours, Makkah local, for the date whose UTC midnight is dayMs */
   var n=dayMs/864e5-10957.5+(12-TZ)/24;
   var g=(357.529+.98560028*n)*R,q=280.459+.98564736*n;
@@ -7761,18 +7759,174 @@ function state(now){
     next:ev.filter(function(e){return e.at>now;})[0]};
 }
 window.prayerTimes=times;
+function mins(ms){var m=Math.max(1,Math.ceil(ms/6e4)),h=Math.floor(m/60);return h?h+" س "+(m%60?(m%60)+" د":""):m+" د";}
 function tick(){
-  var now=Date.now(),s=state(now),t=times(s.today),d=new Date(now+TZ*36e5),h=d.getUTCHours();
-  document.getElementById("prNow").textContent=(h%12||12)+":"+two(d.getUTCMinutes())+":"+two(d.getUTCSeconds())+(h<12?" AM":" PM");
-  var m=s.cur?"الآن وقت <strong>"+NAMES[s.cur.p]+"</strong>، باقي على خروجه <b>"+left(s.cur.to-now)+"</b> (ينتهي "+clock(s.cur.to)+")<br>":"";
-  m+="الصلاة القادمة <strong>"+NAMES[s.next.p]+"</strong> الساعة "+clock(s.next.at)+"، باقي عليها <b>"+left(s.next.at-now)+"</b>";
-  document.getElementById("prMsg").innerHTML=m;
-  document.getElementById("prList").innerHTML=Object.keys(NAMES).map(function(p){
-    return '<span'+(s.cur&&s.cur.p===p?' class="on"':'')+'>'+NAMES[p]+"<br>"+clock(s.today+(t[p]-TZ)*36e5)+"</span>";}).join("");
+  var now=Date.now(),s=state(now),d=new Date(now+TZ*36e5),h=d.getUTCHours();
+  document.getElementById("prNow").textContent=(h%12||12)+":"+two(d.getUTCMinutes())+(h<12?" ص":" م");
+  document.getElementById("prMsg").innerHTML="<strong>"+NAMES[s.next.p]+"</strong> بعد <b>"+mins(s.next.at-now)+"</b>";
 }
-tick();setInterval(tick,1000);
+tick();setInterval(tick,10000);
+(function(){
+  var pill=document.getElementById("prPill"),home=document.getElementById("prHome"),top=document.querySelector(".topbar-in"),sp=document.querySelector(".topbar-spacer");
+  if(!pill||!home||!top||!sp||!window.matchMedia)return;
+  var mq=window.matchMedia("(min-width:1180px)");
+  function place(){
+    if(mq.matches){top.insertBefore(pill,sp);home.classList.add("in-top");}
+    else{home.appendChild(pill);home.classList.remove("in-top");}
+  }
+  place();(mq.addEventListener?mq.addEventListener("change",place):mq.addListener(place));
+})();
 })();
 </script>
+<!-- ===== Smooth Lizard watcher (peeks from the screen edge on site entry / chapter entry) — removable: delete this block ===== -->
+<style id="mjStyle">
+#mjMascot{position:fixed;right:0;bottom:84px;z-index:60;pointer-events:none}
+#mjMascot .mj-clip{position:relative;width:96px;height:82px;overflow:hidden}
+#mjMascot .mj-stage{position:absolute;inset:0;display:block;width:100%;height:100%;padding:0;margin:0;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent;transform:translateX(106%);visibility:hidden;transition:transform .7s cubic-bezier(.2,.9,.3,1),visibility 0s .7s;pointer-events:none}
+#mjMascot.peek .mj-stage{transform:translateX(0);visibility:visible;transition:transform .7s cubic-bezier(.2,.9,.3,1),visibility 0s;pointer-events:auto}
+#mjMascot .mj-stage:focus-visible{outline:2px solid #dcb760;outline-offset:-3px;border-radius:12px}
+#mjMascot svg{width:100%;height:100%;display:block;overflow:visible}
+#mjMascot .mj-head{transform-origin:120px 100px;animation:mjSway 3.4s ease-in-out infinite}
+#mjMascot .mj-look{transition:transform .12s linear}
+#mjMascot.scan .mj-look{animation:mjScan 3.6s ease-in-out infinite}
+#mjMascot .mj-x{position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;border:1.5px solid #dcb760;background:#14283a;color:#f4e5c2;font:700 12px/1 inherit;cursor:pointer;display:none;align-items:center;justify-content:center;padding:0;pointer-events:auto}
+#mjMascot.peek .mj-clip:hover .mj-x,#mjMascot.peek .mj-clip:focus-within .mj-x{display:flex}
+#mjMascot .mj-pill{display:none;position:absolute;right:0;bottom:0;width:30px;height:34px;border:1.5px solid #dcb760;border-right:0;border-radius:10px 0 0 10px;background:#14283a;color:#fff;font-size:15px;cursor:pointer;opacity:.7;align-items:center;justify-content:center;padding:0;pointer-events:auto}
+#mjMascot .mj-pill:hover{opacity:1}
+#mjMascot.mj-min .mj-clip{display:none}
+#mjMascot.mj-min .mj-pill{display:flex}
+@keyframes mjSway{0%,100%{transform:rotate(-1.2deg)}50%{transform:rotate(1.2deg)}}
+@keyframes mjScan{0%,20%{transform:translate(0,0)}40%,60%{transform:translate(-4px,1px)}80%,100%{transform:translate(0,0)}}
+@media (max-width:640px){#mjMascot{bottom:70px}#mjMascot .mj-clip{width:76px;height:65px}}
+@media (prefers-reduced-motion:reduce){#mjMascot .mj-head,#mjMascot.scan .mj-look{animation:none!important}#mjMascot .mj-stage{transition:visibility 0s!important}}
+@media print{#mjMascot{display:none!important}}
+</style>
+
+<div id="mjMascot" class="scan">
+  <div class="mj-clip">
+    <button type="button" class="mj-stage" id="mjStage" aria-label="Hide the watching lizard · إخفاء السحلية">
+      <svg viewBox="0 -14 170 144" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <defs>
+          <clipPath id="mjcL"><circle cx="46" cy="58" r="11"/></clipPath>
+          <clipPath id="mjcR"><circle cx="104" cy="58" r="11"/></clipPath>
+        </defs>
+        <!-- neck coming in from the screen edge -->
+        <path d="M182 136 C150 134 130 118 104 100" fill="none" stroke="#12112a" stroke-width="30" stroke-linecap="round"/>
+        <path d="M182 136 C150 134 130 118 104 100" fill="none" stroke="#3a3a68" stroke-width="26" stroke-linecap="round"/>
+        <g class="mj-head">
+          <!-- wide flat head -->
+          <path d="M24 84 Q22 54 52 50 L98 50 Q128 54 126 84 Q124 108 98 110 L52 110 Q26 108 24 84 Z" fill="#3a3a68" stroke="#12112a" stroke-width="2.4" stroke-linejoin="round"/>
+          <path d="M40 104 Q75 114 110 104 Q100 112 75 112 Q50 112 40 104 Z" fill="#5b5a96" opacity=".7"/>
+          <!-- scar -->
+          <path d="M34 72 L46 96" stroke="#9d9bd0" stroke-width="1.8" stroke-linecap="round"/>
+          <path d="M33 80 l6 -2 M36 87 l6 -2 M39 94 l6 -2" stroke="#9d9bd0" stroke-width="1.2" stroke-linecap="round"/>
+          <!-- bulging eyes: yellow sclera, red-orange iris, slit pupils -->
+          <circle cx="46" cy="58" r="17" fill="#25244a" stroke="#12112a" stroke-width="2"/>
+          <circle cx="46" cy="58" r="11" fill="#e8d36a"/>
+          <g clip-path="url(#mjcL)"><g class="mj-look" id="mjEyeL"><circle cx="46" cy="58" r="7.5" fill="#d9541e"/><ellipse cx="46" cy="58" rx="2" ry="8" fill="#0b0b0b"/></g></g>
+          <circle cx="104" cy="58" r="17" fill="#25244a" stroke="#12112a" stroke-width="2"/>
+          <circle cx="104" cy="58" r="11" fill="#e8d36a"/>
+          <g clip-path="url(#mjcR)"><g class="mj-look" id="mjEyeR"><circle cx="104" cy="58" r="7.5" fill="#d9541e"/><ellipse cx="104" cy="58" rx="2" ry="8" fill="#0b0b0b"/></g></g>
+          <!-- heavy angry lids -->
+          <g clip-path="url(#mjcL)"><polygon points="28,38 28,46 62,58 62,38" fill="#3a3a68" stroke="#12112a" stroke-width="1.8"/></g>
+          <g clip-path="url(#mjcR)"><polygon points="88,58 122,46 122,38 88,38" fill="#3a3a68" stroke="#12112a" stroke-width="1.8"/></g>
+          <path d="M26 43 L66 59" stroke="#12112a" stroke-width="3.6" stroke-linecap="round"/>
+          <path d="M84 59 L124 43" stroke="#12112a" stroke-width="3.6" stroke-linecap="round"/>
+          <!-- nostrils + grim mouth with fangs -->
+          <path d="M67 77 l3 1.5 M83 77 l-3 1.5" stroke="#12112a" stroke-width="1.8" stroke-linecap="round"/>
+          <path d="M28 99 Q50 90 75 91 Q100 90 124 99" fill="none" stroke="#0a0919" stroke-width="3" stroke-linecap="round"/>
+          <path d="M50 91 L56 91.5 L53 102 Z" fill="#f4f1e6"/>
+          <path d="M96 91.5 L102 91 L99 102 Z" fill="#f4f1e6"/>
+          <!-- shadow cast by the brim over the eyes -->
+          <ellipse cx="75" cy="50" rx="58" ry="9" fill="rgba(0,0,0,.34)"/>
+          <!-- white fedora with black band, pulled low -->
+          <g transform="rotate(-6 75 38)">
+            <ellipse cx="75" cy="38" rx="68" ry="10" fill="#fff" stroke="#c9d0d6" stroke-width="1.6"/>
+            <path d="M33 36 C33 10 50 -8 75 -8 C100 -8 117 10 117 36 Z" fill="#fff" stroke="#c9d0d6" stroke-width="1.6" stroke-linejoin="round"/>
+            <path d="M50 -2 Q75 12 100 -2" fill="none" stroke="#d5dadf" stroke-width="2" stroke-linecap="round"/>
+            <path d="M33.5 24 Q75 33 116.5 24 L117 36 Q75 46 33 36 Z" fill="#111"/>
+          </g>
+        </g>
+      </svg>
+    </button>
+    <button type="button" class="mj-x" id="mjHide" aria-label="Turn the lizard off · إيقاف">×</button>
+  </div>
+  <button type="button" class="mj-pill" id="mjShow" aria-label="Bring the lizard back · إرجاع السحلية">🎩</button>
+</div>
+
+<script id="mjScript">
+(function () {
+  var root = document.getElementById("mjMascot");
+  if (!root) return;
+  var stage = document.getElementById("mjStage");
+  var eyeL = document.getElementById("mjEyeL"), eyeR = document.getElementById("mjEyeR");
+  var KEY = "dc.mascot", STAY = 6500;
+  var tHide = 0, off = false, lastCh = null, px = null, py = null, raf = 0;
+
+  function look() {
+    raf = 0;
+    if (px === null) return;
+    var r = stage.getBoundingClientRect();
+    if (!r.width) return;
+    var s = r.width / 170;
+    [[eyeL, 46], [eyeR, 104]].forEach(function (e) {
+      var cx = r.left + e[1] * s, cy = r.top + 72 * s;
+      var dx = px - cx, dy = py - cy, d = Math.sqrt(dx * dx + dy * dy) || 1;
+      var m = Math.min(1, d / 160) * 4.2;
+      e[0].style.transform = "translate(" + (dx / d * m).toFixed(2) + "px," + (dy / d * m * 0.8).toFixed(2) + "px)";
+    });
+  }
+  function track(ev) {
+    var t = ev.touches ? ev.touches[0] : ev;
+    if (!t) return;
+    px = t.clientX; py = t.clientY;
+    root.classList.remove("scan");
+    if (!raf && root.classList.contains("peek")) raf = requestAnimationFrame(look);
+  }
+  window.addEventListener("pointermove", track, { passive: true });
+  window.addEventListener("touchstart", track, { passive: true });
+  window.addEventListener("scroll", function () { if (!raf && root.classList.contains("peek")) raf = requestAnimationFrame(look); }, { passive: true });
+
+  function hideNow() { clearTimeout(tHide); root.classList.remove("peek"); }
+  function peek() {
+    if (off || document.hidden) return;
+    root.classList.add("peek");
+    if (px !== null) look();
+    clearTimeout(tHide);
+    tHide = setTimeout(hideNow, STAY);
+  }
+  function chapterOf(h) {
+    var m = /^#\/ch\/([^\/?#]+)/.exec(h || "");
+    return m ? m[1] : null;
+  }
+
+  stage.addEventListener("click", hideNow);
+  document.getElementById("mjHide").addEventListener("click", function (e) {
+    e.stopPropagation(); off = true; hideNow(); root.classList.add("mj-min");
+    try { localStorage.setItem(KEY, "off"); } catch (x) {}
+  });
+  document.getElementById("mjShow").addEventListener("click", function () {
+    off = false; root.classList.remove("mj-min");
+    try { localStorage.setItem(KEY, "on"); } catch (x) {}
+    setTimeout(peek, 300);
+  });
+
+  try { off = localStorage.getItem(KEY) === "off"; } catch (x) {}
+  if (off) { root.classList.add("mj-min"); }
+
+  /* entering the site */
+  lastCh = chapterOf(location.hash);
+  setTimeout(peek, 1300);
+  /* entering a chapter */
+  window.addEventListener("hashchange", function () {
+    var ch = chapterOf(location.hash);
+    if (ch && ch !== lastCh) setTimeout(peek, 700);
+    lastCh = ch;
+  });
+})();
+</script>
+<!-- ===== end Smooth Lizard watcher ===== -->
+
 <script data-goatcounter="https://lizard.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>
