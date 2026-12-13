@@ -1436,6 +1436,22 @@ body.lang-ar .opt{text-align:right}
 
 </style>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23141a33'/%3E%3Cpath d='M14 32h8l6-14 8 28 6-14h8' fill='none' stroke='%23c1902f' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+<style>
+/* ---- topic "done" marks ---- */
+.sec-done{margin-top:18px;padding-top:14px;border-top:1px dashed var(--line);display:flex;justify-content:flex-end}
+.done-btn{font:inherit;font-size:13px;font-weight:700;cursor:pointer;border:1.5px solid var(--line);background:#fff;color:var(--ink-soft);padding:9px 16px;border-radius:999px;transition:all .15s;display:inline-flex;align-items:center;gap:9px}
+.done-btn:hover{border-color:var(--green);color:var(--green)}
+.done-btn .ck{width:18px;height:18px;border-radius:5px;border:2px solid currentColor;display:inline-flex;align-items:center;justify-content:center;font-size:12px;line-height:1;flex:none}
+.section.is-done{border-color:#c4e3cd}
+.section.is-done .done-btn{background:var(--green-soft);border-color:var(--green);color:var(--green)}
+.section.is-done .done-btn .ck{background:var(--green);border-color:var(--green);color:#fff}
+.jump.done{background:var(--green-soft);border-color:#c4e3cd;color:var(--green)}
+.jump.done::before{content:"✓ "}
+.ch-prog{margin-top:18px}
+.ch-prog .prog-txt{font-size:12.5px;font-weight:700;color:var(--ink-soft);margin-bottom:6px}
+.ch-prog .bar{height:8px;border-radius:999px;background:var(--paper-2);overflow:hidden;border:1px solid var(--line-2)}
+.ch-prog .bar i{display:block;height:100%;background:var(--green);transition:width .25s}
+</style>
 </head>
 <body class="lang-both">
 
@@ -4588,6 +4604,53 @@ if (document.readyState === "loading") {
     store.set("dc.best", JSON.stringify(o));
   }
 
+  /* ---------- per-topic "done" marks, stored as {"ch3-s1": 1, ...} ---------- */
+  function getDone() {
+    var raw = store.get("dc.done");
+    if (!raw) return {};
+    try { return JSON.parse(raw) || {}; } catch (e) { return {}; }
+  }
+  function isDone(secId) { return !!getDone()[secId]; }
+  function setDone(secId, v) {
+    var o = getDone();
+    if (v) o[secId] = 1; else delete o[secId];
+    store.set("dc.done", JSON.stringify(o));
+  }
+  function doneCount(c) {
+    var o = getDone(), n = 0;
+    c.secs.forEach(function (s) { if (o[s.id]) n++; });
+    return n;
+  }
+  function doneBtnInner(d) {
+    var en = d ? "Done — tap to undo" : "Mark as done";
+    var ar = d ? "تم — اضغط للتراجع" : "وضع علامة تم";
+    var txt = lang === "en" ? en : (lang === "ar" ? ar : en + " · " + ar);
+    return '<span class="ck">' + (d ? "✓" : "") + "</span><span>" + txt + "</span>";
+  }
+  function progHTML(c) {
+    var n = doneCount(c), t = c.secs.length, pct = Math.round(n * 100 / t);
+    var en = n + " of " + t + " topics done", ar = "أنجزت " + n + " من " + t + " مواضيع";
+    var label = lang === "en" ? en : (lang === "ar" ? ar : en + " · " + ar);
+    return '<div class="prog-txt">' + label + '</div><div class="bar"><i style="width:' + pct + '%"></i></div>';
+  }
+  function refreshDone(c) {
+    c.secs.forEach(function (s, i) {
+      var d = isDone(s.id);
+      var sec = $("#main #sec" + i);
+      if (sec) {
+        sec.classList.toggle("is-done", d);
+        var b = sec.querySelector(".done-btn");
+        if (b) { b.setAttribute("aria-pressed", d ? "true" : "false"); b.innerHTML = doneBtnInner(d); }
+      }
+      var j = $('#main .jump[data-i="' + i + '"]');
+      if (j) j.classList.toggle("done", d);
+    });
+    var p = $("#chProg");
+    if (p) p.innerHTML = progHTML(c);
+    var nav = $("#nav-list");
+    if (nav) { nav.removeAttribute("data-built"); applyLang(); }
+  }
+
   /* ---------- block renderers ---------- */
   function renderBody(body) {
     var out = "", i = 0;
@@ -4783,15 +4846,19 @@ if (document.readyState === "loading") {
         '<a class="btn btn-gold" href="#/quiz/' + c.id + '">' + (lang === "ar" ? "ابدأ الاختبار" : "Start quiz") + " (" + c.quiz.length + ") →</a>" +
       "</div></header>";
 
+    h += '<div class="ch-prog" id="chProg">' + progHTML(c) + "</div>";
+
     /* section jump bar */
     h += '<nav class="section-jump">' + c.secs.map(function (s, i) {
       var t = lang === "ar" ? (s.h.ar || s.h.en) : s.h.en;
-      return '<a class="jump" href="#/ch/' + c.id + '/sec' + i + '">' + (i + 1) + ". " + esc(t) + "</a>";
+      return '<a class="jump' + (isDone(s.id) ? " done" : "") + '" data-i="' + i + '" href="#/ch/' + c.id + '/sec' + i + '">' + (i + 1) + ". " + esc(t) + "</a>";
     }).join("") + "</nav>";
 
     c.secs.forEach(function (s, i) {
-      h += '<section class="section" id="sec' + i + '">' + sectionTitleHTML(s) +
-           '<div class="sec-body">' + renderBody(s.body) + "</div></section>";
+      var dn = isDone(s.id);
+      h += '<section class="section' + (dn ? " is-done" : "") + '" id="sec' + i + '">' + sectionTitleHTML(s) +
+           '<div class="sec-body">' + renderBody(s.body) + "</div>" +
+           '<div class="sec-done"><button type="button" class="done-btn" data-sec="' + i + '" aria-pressed="' + (dn ? "true" : "false") + '">' + doneBtnInner(dn) + "</button></div></section>";
     });
 
     h += '<div class="quiz-cta"><div class="qc-t"><b>' + (lang === "ar" ? "جاهز للاختبار؟" : "Ready to test yourself?") + "</b>" +
@@ -5017,6 +5084,7 @@ if (document.readyState === "loading") {
           '<span class="nav-s">' + esc(c.titleAr) + "</span>" +
           '<span class="nav-meta"><span class="pill">' + c.secs.length + (lang === "ar" ? " مواضيع" : " topics") + "</span>" +
           '<span class="pill">' + c.quiz.length + (lang === "ar" ? " سؤال" : " Q") + "</span>" +
+          (doneCount(c) > 0 ? '<span class="pill ' + (doneCount(c) === c.secs.length ? "green" : "gold") + '">✓ ' + doneCount(c) + "/" + c.secs.length + "</span>" : "") +
           (best != null ? '<span class="pill green">' + best + "%</span>" : "") +
           "</span></span></a></li>";
       }).join("");
@@ -5235,6 +5303,17 @@ if (document.readyState === "loading") {
     });
     document.addEventListener("keydown", function (e) {
       if (e.key === "Escape") { closeZoom(); closeSidebar(); }
+    });
+
+    document.addEventListener("click", function (e) {
+      var btn = e.target.closest && e.target.closest(".done-btn");
+      if (!btn) return;
+      var c = chapterById(route.id);
+      if (!c) return;
+      var s = c.secs[parseInt(btn.getAttribute("data-sec"), 10)];
+      if (!s) return;
+      setDone(s.id, !isDone(s.id));
+      refreshDone(c);
     });
 
     window.addEventListener("hashchange", render);
